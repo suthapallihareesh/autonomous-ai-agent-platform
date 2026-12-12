@@ -1,7 +1,7 @@
 export const MODEL_OPTIONS = {
-  'anthropic/claude-sonnet-4.5': 'Claude Sonnet 4.5',
-  'openai/gpt-4o': 'GPT-4o',
-  'google/gemini-2.5-pro': 'Gemini 2.5 Pro',
+  'anthropic/claude-sonnet-5.5': 'Claude Sonnet 5.5',
+  'openai/gpt-5.5': 'GPT-5.5',
+  'google/gemini-3.8-flash': 'Gemini 3.8 Flash',
 } as const
 
 export type AgentModel = keyof typeof MODEL_OPTIONS

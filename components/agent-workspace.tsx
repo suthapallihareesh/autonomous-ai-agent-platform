@@ -22,53 +22,36 @@ import {
   Code2,
   Command,
   FileText,
+  FolderCode,
+  Gamepad2,
   Globe2,
+  Eye,
   Menu,
+  PanelsTopLeft,
   Moon,
   MoreHorizontal,
   Paperclip,
-  Pin,
   Plus,
-  Search,
   Send,
-  Settings2,
   ShieldCheck,
   Sparkles,
   Sun,
   TerminalSquare,
   X,
 } from 'lucide-react'
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MODEL_OPTIONS, type AgentModel } from '@/lib/agent-models'
+import type { ProjectType } from '@/lib/build-contract'
+import BuildStudio from '@/components/build-studio'
 
-const historyItems = [
-  { id: 'launch', title: 'Q3 launch research brief', time: 'Today', pinned: true },
-  { id: 'forecast', title: 'Revenue forecast analysis', time: 'Yesterday', pinned: false },
-  { id: 'support', title: 'Support inbox workflow', time: 'Mon', pinned: false },
-  { id: 'product', title: 'Product feedback synthesis', time: 'Last week', pinned: false },
+const buildIdeas: Array<{ icon: typeof Globe2; type: ProjectType; label: string; detail: string; prompt: string }> = [
+  { icon: Globe2, type: 'website', label: 'Launch a website', detail: 'A polished public-facing site', prompt: 'Build a distinctive launch website for a small independent coffee roaster. Include a clear product story, featured blends, opening hours, and a mobile-friendly contact section.' },
+  { icon: PanelsTopLeft, type: 'webApp', label: 'Build a web app', detail: 'A useful interactive tool', prompt: 'Build a focused personal project tracker with a clean dashboard, task creation, status filters, and responsive layouts. Keep data in memory and make the limitations clear.' },
+  { icon: Gamepad2, type: 'game', label: 'Make a game', detail: 'A playable browser game', prompt: 'Build a polished one-screen arcade game with keyboard and touch controls, a score display, clear instructions, and a restart button.' },
 ]
 
-const sampleData = [
-  { day: 'Mon', value: 24 },
-  { day: 'Tue', value: 31 },
-  { day: 'Wed', value: 28 },
-  { day: 'Thu', value: 42 },
-  { day: 'Fri', value: 36 },
-  { day: 'Sat', value: 51 },
-  { day: 'Sun', value: 46 },
-]
-
-const starterPrompts = [
-  { icon: Globe2, label: 'Research a topic', prompt: 'Research the current best practices for building reliable AI agents and draft a concise brief with sources.' },
+const assistPrompts = [
+  { icon: Globe2, label: 'Draft a research brief', prompt: 'Draft a research brief about reliable AI agents. Clearly separate suggested research questions from verified facts, and do not invent citations.' },
   { icon: BarChart3, label: 'Analyze a dataset', prompt: 'Analyze this CSV and summarize the key trends. Use the attached dataset if available.' },
   { icon: FileText, label: 'Draft a roadmap', prompt: 'Create a practical three-step roadmap for launching a customer support agent.' },
 ]
@@ -99,75 +82,52 @@ function getToolLabel(type: string) {
 function SideBar({
   collapsed,
   mobileVisible,
+  projectType,
   onToggle,
   onNewChat,
   onChannels,
-  query,
-  onQuery,
+  onProjectType,
 }: {
   collapsed: boolean
   mobileVisible: boolean
+  projectType: ProjectType
   onToggle: () => void
   onNewChat: () => void
   onChannels: () => void
-  query: string
-  onQuery: (value: string) => void
+  onProjectType: (value: ProjectType) => void
 }) {
-  const [pinned, setPinned] = useState<string[]>(['launch'])
-  const visibleHistory = historyItems.filter((item) => item.title.toLowerCase().includes(query.toLowerCase()))
   if (collapsed) {
     return (
       <aside className="sidebar sidebar-collapsed">
         <button className="icon-button" onClick={onToggle} aria-label="Expand sidebar"><ArrowRight /></button>
-        <button className="icon-button new-icon" onClick={onNewChat} aria-label="New conversation"><Plus /></button>
+        <button className="icon-button new-icon" onClick={onNewChat} aria-label="Start a new build"><Plus /></button>
         <div className="sidebar-spacer" />
-        <div className="avatar-mini" aria-label="Workspace profile">O</div>
+        <div className="avatar-mini" aria-label="Orbit builder">O</div>
       </aside>
     )
   }
 
-  return (
-      <aside className={`sidebar ${mobileVisible ? 'mobile-visible' : ''}`}>
-
-      <div className="brand-row">
-        <div className="brand-mark"><Sparkles /></div>
-        <span className="brand-name">orbit</span>
-        <button className="icon-button sidebar-toggle" onClick={onToggle} aria-label="Collapse sidebar"><ArrowLeft /></button>
-      </div>
-      <button className="workspace-switcher" aria-label="Switch workspace">
-        <span className="workspace-avatar">N</span>
-        <span className="workspace-copy"><strong>Northstar Studio</strong><small>Free workspace</small></span>
-        <ChevronDown className="tiny-icon" />
-      </button>
-      <button className="new-chat-button" onClick={onNewChat}><Plus /> New conversation <span className="shortcut">⌘ K</span></button>
-      <label className="history-search">
-        <Search />
-        <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder="Search conversations" aria-label="Search conversations" />
-        <span className="search-key">⌘ K</span>
-      </label>
-      <div className="sidebar-label">WORKSPACE</div>
-      <button className="nav-row active"><Activity /> Agent workspace <span className="nav-dot" /></button>
-      <button className="nav-row" onClick={onChannels}><FileText /> Channels <span className="nav-count">4</span></button>
-      <div className="history-head"><span className="sidebar-label">RECENT</span><button className="icon-button tiny" aria-label="More history options"><MoreHorizontal /></button></div>
-      <div className="history-list">
-        {visibleHistory.map((item) => (
-          <button key={item.id} className="history-item" onClick={onNewChat}>
-            <span className="history-title">{item.title}</span>
-            {pinned.includes(item.id) ? <Pin className="pin-icon" /> : <span className="history-time">{item.time}</span>}
-            <span className="pin-action" onClick={(event) => { event.stopPropagation(); setPinned((items) => items.includes(item.id) ? items.filter((id) => id !== item.id) : [...items, item.id]) }} aria-label={pinned.includes(item.id) ? 'Unpin conversation' : 'Pin conversation'}><Pin /></span>
-          </button>
-        ))}
-        {!visibleHistory.length && <p className="empty-search">No conversations found.</p>}
-      </div>
-      <div className="sidebar-spacer" />
-      <div className="usage-card">
-        <div className="usage-top"><span>Monthly usage</span><span>68%</span></div>
-        <div className="usage-track"><span /></div>
-        <small>2,040 of 3,000 steps used</small>
-      </div>
-      <button className="profile-row"><span className="profile-avatar">AS</span><span className="profile-copy"><strong>Alex Morgan</strong><small>Personal account</small></span><MoreHorizontal className="tiny-icon" /></button>
-    </aside>
-  )
+  return <aside className={`sidebar ${mobileVisible ? 'mobile-visible' : ''}`}>
+    <div className="brand-row">
+      <div className="brand-mark"><Sparkles /></div>
+      <span className="brand-name">orbit</span>
+      <button className="icon-button sidebar-toggle" onClick={onToggle} aria-label="Collapse sidebar"><ArrowLeft /></button>
+    </div>
+    <div className="workspace-switcher">
+      <span className="workspace-avatar">O</span>
+      <span className="workspace-copy"><strong>Orbit Studio</strong><small>Build workspace</small></span>
+      <span className="workspace-status" aria-label="AI builder ready" />
+    </div>
+    <button className="new-chat-button" onClick={onNewChat}><Plus /> New build <span className="shortcut">⌘ K</span></button>
+    <div className="sidebar-label">BUILD TARGET</div>
+    <button className={`nav-row ${projectType === 'website' ? 'active' : ''}`} onClick={() => onProjectType('website')}><Globe2 /> Website {projectType === 'website' && <span className="nav-dot" />}</button>
+    <button className={`nav-row ${projectType === 'webApp' ? 'active' : ''}`} onClick={() => onProjectType('webApp')}><PanelsTopLeft /> Web app {projectType === 'webApp' && <span className="nav-dot" />}</button>
+    <button className={`nav-row ${projectType === 'game' ? 'active' : ''}`} onClick={() => onProjectType('game')}><Gamepad2 /> Game {projectType === 'game' && <span className="nav-dot" />}</button>
+    <div className="sidebar-label sidebar-tools-label">WORKSPACE</div>
+    <button className="nav-row" onClick={onChannels}><FileText /> Channels <ChevronRight className="nav-trailing" /></button>
+    <div className="sidebar-spacer" />
+    <div className="sidebar-safety"><ShieldCheck /><span><strong>Reviewable by design</strong><small>Source is checked before export</small></span></div>
+  </aside>
 }
 
 function ApprovalCard({
@@ -214,17 +174,17 @@ function ArtifactStudio({
 }) {
   const latestArtifact = [...messages].reverse().flatMap((message) => message.parts).find((part) => part.type === 'tool-generateArtifact') as unknown as ToolPart | undefined
   const output = latestArtifact?.output as { title?: string; markdown?: string; kind?: string } | undefined
-  const title = output?.title ?? 'Weekly activity overview'
-  const markdown = output?.markdown ?? '# Weekly activity overview\n\nA focused snapshot of the signals that matter this week.\n\n## Key takeaways\n- Engagement rose steadily toward the weekend.\n- Thursday and Saturday were the strongest days.\n- The next step is to compare this pattern against the previous week.'
+  const title = output?.title ?? 'Artifacts'
+  const markdown = output?.markdown ?? ''
 
   const download = (extension: 'md' | 'json') => {
-    const content = extension === 'md' ? markdown : JSON.stringify({ title, markdown, series: sampleData }, null, 2)
+    const content = extension === 'md' ? markdown : JSON.stringify({ title, markdown, kind: output?.kind ?? 'draft' }, null, 2)
     const url = URL.createObjectURL(new Blob([content], { type: extension === 'md' ? 'text/markdown' : 'application/json' }))
     const anchor = document.createElement('a')
     anchor.href = url
     anchor.download = `orbit-artifact.${extension}`
     anchor.click()
-    URL.revokeObjectURL(url)
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   if (!open) return null
@@ -235,15 +195,11 @@ function ArtifactStudio({
         {(['preview', 'source', 'export'] as ArtifactTab[]).map((item) => <button key={item} role="tab" aria-selected={tab === item} className={tab === item ? 'studio-tab selected' : 'studio-tab'} onClick={() => onTab(item)}>{item === 'preview' ? 'Live preview' : item === 'source' ? 'Source' : 'Export'}</button>)}
       </div>
       {tab === 'preview' && <div className="studio-content">
-        <div className="artifact-meta"><span className="artifact-type"><BarChart3 /> DATA SNAPSHOT</span><span>Updated just now</span></div>
-        <div className="chart-panel"><div className="chart-title"><div><span>Activity index</span><strong>37.8 <small>+12.4%</small></strong></div><button className="period-select">This week <ChevronDown /></button></div>
-          <div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={sampleData} margin={{ top: 10, right: 4, left: -24, bottom: 0 }}><defs><linearGradient id="orbitArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--chart-accent)" stopOpacity={0.2} /><stop offset="95%" stopColor="var(--chart-accent)" stopOpacity={0} /></linearGradient></defs><CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" /><XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} /><YAxis tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} /><Tooltip contentStyle={{ background: 'var(--popover)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--foreground)' }} /><Area type="monotone" dataKey="value" stroke="var(--chart-accent)" strokeWidth={2.5} fill="url(#orbitArea)" /></AreaChart></ResponsiveContainer></div>
-        </div>
-        <article className="report-preview"><div className="report-topline"><FileText /><span>SUMMARY</span><span className="report-draft">DRAFT</span></div><h3>{output?.kind === 'roadmap' ? 'A practical path forward' : 'What stands out'}</h3><p>{output?.markdown ? markdown.replace(/^#.*\n?/, '').split('\n').find((line) => line.trim())?.replace(/^[-#* ]+/, '') : 'Engagement climbed through the week, with two clear moments of momentum worth a closer look.'}</p><button className="text-action" onClick={() => onTab('source')}>Read full report <ArrowRight /></button></article>
-        <div className="studio-footer"><span><span className="safe-dot" /> Private to this workspace</span><button onClick={() => download('md')}><ArrowDownToLine /> Export</button></div>
+        {output?.markdown ? <article className="report-preview"><div className="report-topline"><FileText /><span>{output.kind === 'roadmap' ? 'ROADMAP' : 'DRAFT'}</span></div><h3>{title}</h3><p>{markdown.replace(/^#.*\n?/, '').split('\n').find((line) => line.trim())?.replace(/^[-#* ]+/, '') ?? 'Open the source tab to read the full draft.'}</p><button className="text-action" onClick={() => onTab('source')}>Read full draft <ArrowRight /></button></article> : <div className="artifact-empty-state"><span className="empty-project-mark"><FileText /></span><h3>No artifact yet</h3><p>Ask Orbit to draft a report or roadmap, and it will appear here.</p></div>}
+        <div className="studio-footer"><span><span className="safe-dot" /> Drafts stay in this workspace</span>{output?.markdown && <button onClick={() => download('md')}><ArrowDownToLine /> Export</button>}</div>
       </div>}
-      {tab === 'source' && <div className="studio-content"><div className="source-toolbar"><span><FileText /> {output?.kind === 'roadmap' ? 'roadmap.md' : 'report.md'}</span><button onClick={() => navigator.clipboard?.writeText(markdown)}><Clipboard /> Copy</button></div><pre className="source-view">{markdown}</pre></div>}
-      {tab === 'export' && <div className="studio-content export-content"><div className="export-icon"><ArrowDownToLine /></div><h3>Take it with you</h3><p>Export the current draft for review or share it with your team.</p><button className="export-option" onClick={() => download('md')}><span><FileText /><span><strong>Markdown report</strong><small>Readable text, .md</small></span></span><ArrowRight /></button><button className="export-option" onClick={() => download('json')}><span><Code2 /><span><strong>Structured data</strong><small>JSON with chart series</small></span></span><ArrowRight /></button></div>}
+      {tab === 'source' && <div className="studio-content">{output?.markdown ? <><div className="source-toolbar"><span><FileText /> {output.kind === 'roadmap' ? 'roadmap.md' : 'report.md'}</span><button onClick={() => navigator.clipboard?.writeText(markdown)}><Clipboard /> Copy</button></div><pre className="source-view">{markdown}</pre></> : <div className="artifact-empty-state"><span className="empty-project-mark"><FileText /></span><h3>No source yet</h3><p>Generated drafts will be available to read and copy here.</p></div>}</div>}
+      {tab === 'export' && <div className="studio-content export-content">{output?.markdown ? <><div className="export-icon"><ArrowDownToLine /></div><h3>Take it with you</h3><p>Export the current draft for review or share it with your team.</p><button className="export-option" onClick={() => download('md')}><span><FileText /><span><strong>Markdown report</strong><small>Readable text, .md</small></span></span><ArrowRight /></button><button className="export-option" onClick={() => download('json')}><span><Code2 /><span><strong>Structured data</strong><small>JSON draft, .json</small></span></span><ArrowRight /></button></> : <div className="artifact-empty-state"><span className="empty-project-mark"><ArrowDownToLine /></span><h3>Nothing to export yet</h3><p>Draft an artifact first, then export it as Markdown or JSON.</p></div>}</div>}
     </aside>
   )
 }
@@ -263,10 +219,10 @@ function ChannelsDialog({ onClose }: { onClose: () => void }) {
       <p className="dialog-intro">The generic inbound endpoint is protected by a shared bearer secret. Provider-native signatures and outbound delivery need their matching adapters and credentials.</p>
       <div className="channel-list">
         {[
-          { icon: Bot, name: 'Web app', status: 'Connected', live: true },
+          { icon: Bot, name: 'Web app', status: 'Built in', live: true },
           { icon: Activity, name: 'Slack', status: 'Setup required', live: false },
           { icon: AudioLines, name: 'Discord', status: 'Setup required', live: false },
-          { icon: Globe2, name: 'Generic webhook', status: 'Endpoint ready', live: true },
+          { icon: Globe2, name: 'Generic webhook', status: 'Secret required', live: false },
         ].map(({ icon: Icon, name, status, live }) => <div className="channel-line" key={name}><span className="channel-icon"><Icon /></span><span className="channel-name">{name}</span><span className={live ? 'channel-status connected' : 'channel-status'}><i />{status}</span></div>)}
       </div>
       <div className="webhook-box"><div className="webhook-label">GENERIC INBOUND URL</div><code>{webhookUrl}</code><button className="copy-url" onClick={copyUrl}>{copied ? <Check /> : <Clipboard />}{copied ? 'Copied' : 'Copy'}</button></div>
@@ -278,27 +234,30 @@ function ChannelsDialog({ onClose }: { onClose: () => void }) {
 }
 
 export default function AgentWorkspace() {
-  const [model, setModel] = useState<AgentModel>('anthropic/claude-sonnet-4.5')
+  const [model, setModel] = useState<AgentModel>('anthropic/claude-sonnet-5.5')
+  const [workspaceMode, setWorkspaceMode] = useState<'build' | 'assist'>('build')
+  const [projectType, setProjectType] = useState<ProjectType>('website')
   const [input, setInput] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [artifactOpen, setArtifactOpen] = useState(true)
   const [artifactTab, setArtifactTab] = useState<ArtifactTab>('preview')
   const [channelDialog, setChannelDialog] = useState(false)
   const [mobileSidebar, setMobileSidebar] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
   const [dark, setDark] = useState(false)
   const [attachedName, setAttachedName] = useState('')
   const [attachedText, setAttachedText] = useState('')
   const [dragging, setDragging] = useState(false)
+  const [voiceNotice, setVoiceNotice] = useState('')
   const messageEnd = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat', body: { model } }), [model])
+  const transport = useMemo(() => new DefaultChatTransport({ api: '/api/chat', body: { model, mode: workspaceMode, projectType } }), [model, workspaceMode, projectType])
   const {
     messages,
     sendMessage,
     setMessages,
     status,
     error,
+    regenerate,
     addToolApprovalResponse,
     stop,
   } = useChat({
@@ -309,6 +268,16 @@ export default function AgentWorkspace() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
   }, [dark])
+
+  useEffect(() => {
+    const mobileViewport = window.matchMedia('(max-width: 850px)')
+    const closeStudioOnMobile = () => {
+      if (mobileViewport.matches) setArtifactOpen(false)
+    }
+    closeStudioOnMobile()
+    mobileViewport.addEventListener('change', closeStudioOnMobile)
+    return () => mobileViewport.removeEventListener('change', closeStudioOnMobile)
+  }, [])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -345,6 +314,20 @@ export default function AgentWorkspace() {
     setArtifactOpen(true)
   }, [attachedName, attachedText, sendMessage])
 
+  const selectBuildIdea = (type: ProjectType, prompt: string) => {
+    setWorkspaceMode('build')
+    setProjectType(type)
+    setInput(prompt)
+    setMobileSidebar(false)
+    setArtifactOpen(true)
+    window.requestAnimationFrame(() => textareaRef.current?.focus())
+  }
+
+  const startBuild = useCallback((brief: string) => {
+    const typeLabel = projectType === 'webApp' ? 'web app' : projectType
+    startChat(`Build type: ${typeLabel}.\n\nProject brief:\n${brief}`)
+  }, [projectType, startChat])
+
   const handleFile = (file?: File) => {
     if (!file) return
     if (file.size > 1_000_000) {
@@ -363,28 +346,49 @@ export default function AgentWorkspace() {
   }
 
   const toggleVoice = () => {
-    const SpeechRecognition = (window as Window & { SpeechRecognition?: new () => { lang: string; onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onerror: () => void; start: () => void } }).SpeechRecognition
+    const browserWindow = window as Window & {
+      SpeechRecognition?: new () => { lang: string; onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onerror: () => void; onend: () => void; start: () => void }
+      webkitSpeechRecognition?: new () => { lang: string; onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onerror: () => void; onend: () => void; start: () => void }
+    }
+    const SpeechRecognition = browserWindow.SpeechRecognition ?? browserWindow.webkitSpeechRecognition
     if (!SpeechRecognition) {
-      setInput((current) => current ? `${current} ` : 'Voice input is not available in this browser.')
+      setVoiceNotice('Voice input is not supported in this browser.')
       return
     }
     const recognition = new SpeechRecognition()
     recognition.lang = 'en-US'
-    recognition.onresult = (event) => setInput((current) => `${current}${event.results[0]?.[0]?.transcript ?? ''}`)
-    recognition.onerror = () => setInput((current) => current)
-    recognition.start()
+    recognition.onresult = (event) => {
+      setInput((current) => `${current}${event.results[0]?.[0]?.transcript ?? ''}`)
+      setVoiceNotice('')
+    }
+    recognition.onerror = () => setVoiceNotice('Voice input could not start. Check microphone permissions.')
+    recognition.onend = () => setVoiceNotice((current) => current === 'Listening…' ? '' : current)
+    try {
+      recognition.start()
+      setVoiceNotice('Listening…')
+    } catch {
+      setVoiceNotice('Voice input could not start. Check microphone permissions.')
+    }
   }
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     if (status !== 'ready') return
-    const text = input.trim()
-    if (text) startChat(text)
+    const text = input.trim() || (attachedText ? workspaceMode === 'build' ? 'Build a starter project using the attached file as supporting context.' : 'Analyze the attached file and summarize the useful details.' : '')
+    if (text) {
+      if (workspaceMode === 'build') startBuild(text)
+      else startChat(text)
+    }
   }
 
   const renderTool = (part: UIMessage['parts'][number], index: number) => {
     const toolPart = part as unknown as ToolPart
     if (!toolPart.type.startsWith('tool-')) return null
+    if (['tool-planProjectBuild', 'tool-generateProjectFiles', 'tool-reviewProjectFiles'].includes(toolPart.type)) {
+      const stage = toolPart.type === 'tool-planProjectBuild' ? 'Scope and plan' : toolPart.type === 'tool-generateProjectFiles' ? 'Generate starter files' : 'Run static review'
+      const label = toolPart.state === 'output-available' ? 'Complete' : toolPart.state === 'output-error' ? 'Needs attention' : 'In progress'
+      return <div key={toolPart.toolCallId ?? index} className={`pipeline-event ${toolPart.state === 'output-available' ? 'pipeline-event-done' : ''}`} role={toolPart.state === 'output-available' ? undefined : 'status'}><span className="pipeline-event-dot" /><span>{stage}</span><strong>{label}</strong></div>
+    }
     if (toolPart.type === 'tool-triggerExternalAction') {
       return <ApprovalCard key={toolPart.toolCallId ?? index} part={toolPart} onApprove={(id, approved) => addToolApprovalResponse({ id, approved })} onReject={(id, approved) => addToolApprovalResponse({ id, approved })} />
     }
@@ -397,18 +401,20 @@ export default function AgentWorkspace() {
   }
 
   return <main className="orbit-shell" onDragOver={(event) => { event.preventDefault(); setDragging(true) }} onDragLeave={(event) => { if (event.target === event.currentTarget) setDragging(false) }} onDrop={(event) => { event.preventDefault(); setDragging(false); handleFile(event.dataTransfer.files[0]) }}>
-    <SideBar collapsed={!sidebarOpen} mobileVisible={mobileSidebar} onToggle={() => setSidebarOpen((value) => !value)} onNewChat={() => { setMessages([]); setInput(''); setMobileSidebar(false) }} onChannels={() => setChannelDialog(true)} query={searchQuery} onQuery={setSearchQuery} />
-    {mobileSidebar && <div className="mobile-scrim" onClick={() => setMobileSidebar(false)} />}
+    <SideBar collapsed={!sidebarOpen} mobileVisible={mobileSidebar} projectType={projectType} onProjectType={setProjectType} onToggle={() => setSidebarOpen((value) => !value)} onNewChat={() => { setMessages([]); setInput(''); setMobileSidebar(false) }} onChannels={() => setChannelDialog(true)} />
+    {mobileSidebar && <button type="button" className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileSidebar(false)} />}
     <section className="main-column">
-      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileSidebar((value) => !value)}><Menu /></button><div className="breadcrumb"><span>Workspace</span><ChevronRight /><strong>Agent</strong></div><span className="topbar-divider" /><span className="agent-presence"><i /> Ready</span></div><div className="topbar-right"><button className="topbar-button channel-top-button" onClick={() => setChannelDialog(true)}><span className="connection-light" /> Channels</button><button className="icon-button theme-toggle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark((value) => !value)}>{dark ? <Sun /> : <Moon />}</button><button className="icon-button help-button" aria-label="Help"><CircleHelp /></button></div></header>
-      <div className="setup-banner"><span className="banner-icon"><Settings2 /></span><div><strong>Demo mode is active for external connectors</strong><span>Live AI uses Vercel AI Gateway. Add <code>SLACK_BOT_TOKEN</code> and <code>SANDBOX_API_KEY</code> only when wiring real providers.</span></div><button onClick={() => setChannelDialog(true)}>Setup guide <ArrowRight /></button><button className="banner-close" aria-label="Dismiss setup notice" onClick={(event) => event.currentTarget.parentElement?.remove()}><X /></button></div>
+      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileSidebar((value) => !value)}><Menu /></button><div className="breadcrumb"><span>Orbit</span><ChevronRight /><strong>{workspaceMode === 'build' ? 'Builder' : 'Assistant'}</strong></div><span className="topbar-divider" /><span className={`agent-presence ${status === 'streaming' || status === 'submitted' ? 'presence-working' : ''}`}><i />{status === 'streaming' || status === 'submitted' ? 'Working' : 'Ready'}</span></div><div className="topbar-right"><button className="topbar-button channel-top-button" onClick={() => setChannelDialog(true)}><span className="connection-light" /> Channels</button><button className="icon-button theme-toggle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark((value) => !value)}>{dark ? <Sun /> : <Moon />}</button><button className="icon-button help-button" aria-label="Help"><CircleHelp /></button></div></header>
       <div className="conversation-scroll">
         <div className="conversation-inner">
-          <div className="conversation-heading"><div className="conversation-title-row"><div className="agent-avatar"><Sparkles /></div><div><h1>{messages.length ? 'Agent workspace' : 'Good morning, Alex'}</h1><p>{messages.length ? 'A shared space to think, research, and make progress.' : 'What would you like to work through today?'}</p></div></div><button className="conversation-menu icon-button" aria-label="Conversation options"><MoreHorizontal /></button></div>
+          <div className="conversation-heading"><div className="conversation-title-row"><div className="agent-avatar"><Sparkles /></div><div><h1>{messages.length ? workspaceMode === 'build' ? 'Build workspace' : 'Assistant workspace' : workspaceMode === 'build' ? 'What are you building?' : 'What would you like to work through?'}</h1><p>{messages.length ? workspaceMode === 'build' ? 'Plan it, generate a starter, then review the result.' : 'Research and analysis tools are available in assist mode.' : workspaceMode === 'build' ? 'Start with a brief. Orbit will shape the plan and build a real starter.' : 'Ask for research, data analysis, or a project roadmap.'}</p></div></div><button className="conversation-menu icon-button" aria-label="Conversation options"><MoreHorizontal /></button></div>
           {!messages.length ? <>
-            <div className="starter-grid">{starterPrompts.map(({ icon: Icon, label, prompt }) => <button key={label} className="starter-card" onClick={() => startChat(prompt)}><span className="starter-icon"><Icon /></span><span className="starter-label">{label}</span><ArrowRight className="starter-arrow" /></button>)}</div>
-            <div className="capability-line"><span>READY WHEN YOU ARE</span><div><span><Globe2 /> Web research</span><span><BarChart3 /> Data analysis</span><span><FileText /> Artifact drafts</span></div></div>
-            <section className="recent-section"><div className="section-head"><h2>Pick up where you left off</h2><button onClick={() => setSidebarOpen(true)}>All conversations <ArrowRight /></button></div><div className="recent-grid">{historyItems.slice(0, 3).map((item, index) => <button className="recent-card" key={item.id} onClick={() => startChat(`Continue this thread: ${item.title}`)}><span className="recent-card-icon">{index === 0 ? <Globe2 /> : index === 1 ? <BarChart3 /> : <Activity />}</span><strong>{item.title}</strong><span>{item.time} <ArrowRight /></span></button>)}</div></section>
+            {workspaceMode === 'build' ? <>
+              <div className="starter-grid build-idea-grid">{buildIdeas.map(({ icon: Icon, type, label, detail, prompt }) => <button key={type} className="starter-card build-idea-card" onClick={() => selectBuildIdea(type, prompt)} aria-label={`Use starter brief: ${label}`}><span className="starter-icon"><Icon /></span><span className="starter-copy"><span className="starter-label">{label}</span><small>{detail}</small></span><ArrowRight className="starter-arrow" /></button>)}</div>
+            </> : <>
+              <div className="starter-grid">{assistPrompts.map(({ icon: Icon, label, prompt }) => <button key={label} className="starter-card" onClick={() => startChat(prompt)}><span className="starter-icon"><Icon /></span><span className="starter-label">{label}</span><ArrowRight className="starter-arrow" /></button>)}</div>
+              <div className="capability-line"><span>ASSIST MODE</span><div><span><Globe2 /> Research drafts</span><span><BarChart3 /> CSV analysis</span><span><FileText /> Roadmaps</span></div></div>
+            </>}
           </> : <div className="message-list">
             {messages.map((message) => <article className={message.role === 'user' ? 'message message-user' : 'message message-assistant'} key={message.id}>
               {message.role === 'assistant' && <div className="message-avatar"><Sparkles /></div>}
@@ -420,22 +426,24 @@ export default function AgentWorkspace() {
               </div>
             </article>)}
             {status === 'submitted' && <div className="thinking-row"><span className="thinking-orb"><Sparkles /></span><div><strong>Orbit is thinking</strong><span>Choosing the right next step…</span></div><span className="thinking-dots"><i /><i /><i /></span></div>}
-            {error && <div className="error-note" role="alert">The agent could not complete this request. Check AI Gateway setup and try again.</div>}
+            {error && <div className="error-note" role="alert"><span>{error.message.includes('AI Gateway billing setup') ? 'AI Gateway billing is required for this Vercel team. Update team billing, then retry.' : 'The agent could not complete this request. Check AI Gateway setup and try again.'}</span><button type="button" onClick={() => regenerate()}>Retry</button></div>}
             <div ref={messageEnd} />
           </div>}
           <div className="composer-wrap">
             {attachedName && <div className="attached-file"><Paperclip /><span>{attachedName}</span><button aria-label="Remove attachment" onClick={() => { setAttachedName(''); setAttachedText('') }}><X /></button></div>}
+            {voiceNotice && <p className="voice-notice" role="status">{voiceNotice}</p>}
             <form className={dragging ? 'composer composer-dragging' : 'composer'} onSubmit={submit}>
-              <textarea ref={textareaRef} value={input} onChange={(event) => { setInput(event.target.value); event.currentTarget.style.height = 'auto'; event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 180)}px` }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} placeholder={dragging ? 'Drop a file to attach' : 'Ask Orbit anything…'} aria-label="Message Orbit" rows={1} />
-              <div className="composer-controls"><div className="composer-left"><label className="composer-tool" aria-label="Attach a file"><Paperclip /><input type="file" accept=".csv,.json,.md,.txt,text/*" onChange={(event) => handleFile(event.target.files?.[0])} /></label><button type="button" className="composer-tool voice-button" onClick={toggleVoice} aria-label="Use voice input"><AudioLines /></button><span className="composer-divider" /><label className="model-select"><span>{MODEL_OPTIONS[model]}</span><ChevronDown /><select aria-label="Model" value={model} onChange={(event) => setModel(event.target.value as AgentModel)}>{Object.entries(MODEL_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><div className="composer-right">{status === 'streaming' || status === 'submitted' ? <button type="button" className="send-button stop-button" onClick={stop} aria-label="Stop response"><X /></button> : <button type="submit" className="send-button" disabled={!input.trim() && !attachedText} aria-label="Send message"><Send /></button>}</div></div>
+              <div className="composer-mode-row"><div className="workspace-mode-tabs" role="group" aria-label="Choose workspace mode"><button type="button" className={workspaceMode === 'build' ? 'mode-tab active' : 'mode-tab'} aria-pressed={workspaceMode === 'build'} onClick={() => setWorkspaceMode('build')}><Code2 /> Build</button><button type="button" className={workspaceMode === 'assist' ? 'mode-tab active' : 'mode-tab'} aria-pressed={workspaceMode === 'assist'} onClick={() => setWorkspaceMode('assist')}><Sparkles /> Assist</button></div>{workspaceMode === 'build' && <div className="build-target-tabs" role="group" aria-label="Choose project type">{([{ value: 'website', label: 'Website' }, { value: 'webApp', label: 'Web app' }, { value: 'game', label: 'Game' }] as const).map(({ value, label }) => <button key={value} type="button" className={projectType === value ? 'target-tab active' : 'target-tab'} aria-pressed={projectType === value} onClick={() => setProjectType(value)}>{label}</button>)}</div>}</div>
+              <textarea ref={textareaRef} value={input} onChange={(event) => { setInput(event.target.value); event.currentTarget.style.height = 'auto'; event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 180)}px` }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} placeholder={dragging ? 'Drop a file to attach' : workspaceMode === 'build' ? 'Describe the website, app, or game you want to build…' : 'Ask Orbit anything…'} aria-label={workspaceMode === 'build' ? 'Describe the project to build' : 'Message Orbit'} rows={1} />
+              <div className="composer-controls"><div className="composer-left"><label className="composer-tool" aria-label="Attach a file" suppressHydrationWarning><Paperclip /><input type="file" accept=".csv,.json,.md,.txt,text/*" onChange={(event) => handleFile(event.target.files?.[0])} /></label><button type="button" className="composer-tool voice-button" onClick={toggleVoice} aria-label="Use voice input"><AudioLines /></button><span className="composer-divider" /><label className="model-select" suppressHydrationWarning><span>{MODEL_OPTIONS[model]}</span><ChevronDown /><select aria-label="Model" value={model} onChange={(event) => setModel(event.target.value as AgentModel)}>{Object.entries(MODEL_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><div className="composer-right">{status === 'streaming' || status === 'submitted' ? <button type="button" className="send-button stop-button" onClick={stop} aria-label="Stop response"><X /></button> : <button type="submit" className="send-button" disabled={!input.trim() && !attachedText} aria-label="Send message"><Send /></button>}</div></div>
             </form>
-            <div className="composer-footnote"><span>Orbit can make mistakes. Review before sharing.</span><span><Command /> + <span>.</span> Artifact studio</span></div>
+            <div className="composer-footnote"><span>{workspaceMode === 'build' ? 'Generated code is untrusted. Review it before running.' : 'Orbit can make mistakes. Review before sharing.'}</span><span><Command /> + <span>.</span> {workspaceMode === 'build' ? 'Build studio' : 'Artifact studio'}</span></div>
           </div>
         </div>
       </div>
     </section>
-    <ArtifactStudio open={artifactOpen} onClose={() => setArtifactOpen(false)} messages={messages} tab={artifactTab} onTab={setArtifactTab} />
-    {!artifactOpen && <button className="reopen-studio" onClick={() => setArtifactOpen(true)}><FileText /> Artifact studio <ChevronRight /></button>}
+    {workspaceMode === 'build' ? <BuildStudio open={artifactOpen} onClose={() => setArtifactOpen(false)} messages={messages} status={status} projectType={projectType} error={error} /> : <ArtifactStudio open={artifactOpen} onClose={() => setArtifactOpen(false)} messages={messages} tab={artifactTab} onTab={setArtifactTab} />}
+    {!artifactOpen && <button className="reopen-studio" onClick={() => setArtifactOpen(true)}>{workspaceMode === 'build' ? <FolderCode /> : <FileText />}{workspaceMode === 'build' ? 'Build studio' : 'Artifact studio'} <ChevronRight /></button>}
     {channelDialog && <ChannelsDialog onClose={() => setChannelDialog(false)} />}
   </main>
 }
