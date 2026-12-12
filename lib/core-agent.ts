@@ -5,13 +5,53 @@ import { projectFileSchema, projectFilesOutputSchema, projectFilesSchema, projec
 
 const allowedModels = Object.keys(MODEL_OPTIONS) as AgentModel[]
 
+function parseCsv(csv: string) {
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ''
+  let quoted = false
+  const input = csv.replace(/^\uFEFF/, '')
+
+  for (let index = 0; index < input.length; index += 1) {
+    const character = input[index]
+    if (quoted) {
+      if (character === '"' && input[index + 1] === '"') {
+        cell += '"'
+        index += 1
+      } else if (character === '"') {
+        quoted = false
+      } else {
+        cell += character
+      }
+    } else if (character === '"' && cell.length === 0) {
+      quoted = true
+    } else if (character === ',') {
+      row.push(cell.trim())
+      cell = ''
+    } else if (character === '\n' || character === '\r') {
+      row.push(cell.trim())
+      if (row.some((value) => value.length > 0)) rows.push(row)
+      row = []
+      cell = ''
+      if (character === '\r' && input[index + 1] === '\n') index += 1
+    } else {
+      cell += character
+    }
+  }
+  row.push(cell.trim())
+  if (row.some((value) => value.length > 0)) rows.push(row)
+  return rows
+}
+
 function summarizeCsv(csv: string) {
-  const rows = csv.trim().split(/\r?\n/).slice(0, 501)
-  const headers = (rows[0] ?? '').split(',').map((cell) => cell.trim().slice(0, 80))
-  const records = rows.slice(1).map((row) => row.split(',').map((cell) => cell.trim()))
+  const rows = parseCsv(csv).slice(0, 501)
+  const headers = (rows[0] ?? []).map((cell) => cell.slice(0, 80))
+  const records = rows.slice(1)
   const numeric = headers.map((header, column) => {
     const values = records
-      .map((record) => Number(record[column]))
+      .map((record) => record[column]?.trim() ?? '')
+      .filter((value) => value.length > 0)
+      .map(Number)
       .filter((value) => Number.isFinite(value))
     return values.length
       ? {

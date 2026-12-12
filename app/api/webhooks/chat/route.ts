@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
 import { getAgent } from '@/lib/core-agent'
+import { readBoundedJson, RequestBodyTooLargeError } from '@/lib/read-json'
 
 export const maxDuration = 30
 
@@ -26,15 +27,13 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Unauthorized.' }, { status: 401 })
   }
 
-  const contentLength = Number(request.headers.get('content-length') ?? 0)
-  if (contentLength > 12_000) {
-    return Response.json({ error: 'Request is too large.' }, { status: 413 })
-  }
-
   let body: unknown
   try {
-    body = await request.json()
-  } catch {
+    body = await readBoundedJson(request, 12_000)
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return Response.json({ error: 'Request is too large.' }, { status: 413 })
+    }
     return Response.json({ error: 'Invalid JSON body.' }, { status: 400 })
   }
 

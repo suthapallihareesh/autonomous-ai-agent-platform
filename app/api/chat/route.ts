@@ -1,6 +1,7 @@
 import { createAgentUIStreamResponse, type UIMessage } from 'ai'
 import { z } from 'zod'
 import { getAgent, normalizeModel } from '@/lib/core-agent'
+import { readBoundedJson, RequestBodyTooLargeError } from '@/lib/read-json'
 
 export const maxDuration = 60
 
@@ -12,15 +13,13 @@ const chatRequestSchema = z.object({
 })
 
 export async function POST(request: Request) {
-  const contentLength = Number(request.headers.get('content-length') ?? 0)
-  if (contentLength > 1_000_000) {
-    return Response.json({ error: 'Request is too large.' }, { status: 413 })
-  }
-
   let body: unknown
   try {
-    body = await request.json()
-  } catch {
+    body = await readBoundedJson(request, 1_000_000)
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return Response.json({ error: 'Request is too large.' }, { status: 413 })
+    }
     return Response.json({ error: 'Invalid JSON body.' }, { status: 400 })
   }
 

@@ -33,9 +33,9 @@ const projectTypeLabels: Record<ProjectType, string> = {
 }
 
 const pipelineSteps = [
-  { key: 'planPart', title: 'Plan', detail: 'Scope, structure, and acceptance criteria', icon: Sparkles },
-  { key: 'filesPart', title: 'Build', detail: 'Generate a portable browser project', icon: Code2 },
-  { key: 'reviewPart', title: 'Review', detail: 'Check files without executing them', icon: FileCheck2 },
+  { key: 'planPart', title: 'Plan', icon: Sparkles },
+  { key: 'filesPart', title: 'Build', icon: Code2 },
+  { key: 'reviewPart', title: 'Review', icon: FileCheck2 },
 ] as const
 
 function latestBuildRun(messages: UIMessage[]): BuildRun {
@@ -111,6 +111,7 @@ export default function BuildStudio({ open, onClose, messages, status, projectTy
   const files = run.files ?? []
   const activeFile = files.find((file) => file.path === selectedFile) ?? files[0]
   const busy = status === 'submitted' || status === 'streaming'
+  const hasReviewNotes = Boolean(run.review?.checks.some((check) => check.status !== 'passed'))
   const projectType = run.plan?.projectType ?? selectedProjectType
   const currentTitle = run.plan?.title ?? (busy ? 'Preparing your build' : 'Your build workspace')
   const previewNonce = useMemo(() => typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID().replace(/-/g, '') : 'orbit-preview', [run.filesPart?.toolCallId])
@@ -148,20 +149,20 @@ export default function BuildStudio({ open, onClose, messages, status, projectTy
     </div>
     {tab === 'preview' && <div className="studio-content build-studio-content">
       <section className="pipeline-card" aria-label="Build pipeline">
-        <div className="pipeline-card-head"><div><span className="section-kicker">BUILD PIPELINE</span><strong>{busy ? 'Working through your brief' : run.review?.overall === 'passed' ? 'Build pass complete' : run.review ? 'Review needs attention' : error ? 'Build needs attention' : 'Ready for a brief'}</strong></div><span className={`pipeline-state ${busy ? 'is-running' : run.review?.overall === 'passed' ? 'is-ready' : error ? 'is-error' : ''}`}>{busy ? <LoaderCircle /> : run.review?.overall === 'passed' ? <Check /> : <span className="pipeline-state-dot" />}{busy ? 'Active' : run.review?.overall === 'passed' ? 'Ready' : error ? 'Action needed' : run.review ? 'Review' : 'Idle'}</span></div>
+        <div className="pipeline-card-head"><div><span className="section-kicker">BUILD PIPELINE</span><strong>{busy ? 'Working through your brief' : run.review?.overall === 'passed' ? hasReviewNotes ? 'Static checks passed with notes' : 'Static review passed' : run.review ? 'Review needs attention' : error ? 'Build needs attention' : 'Ready for a brief'}</strong></div><span className={`pipeline-state ${busy ? 'is-running' : run.review?.overall === 'passed' && !hasReviewNotes ? 'is-ready' : error ? 'is-error' : ''}`}>{busy ? <LoaderCircle /> : run.review?.overall === 'passed' && !hasReviewNotes ? <Check /> : <span className="pipeline-state-dot" />}{busy ? 'Active' : run.review?.overall === 'passed' ? hasReviewNotes ? 'Notes' : 'Ready' : error ? 'Action needed' : run.review ? 'Review' : 'Idle'}</span></div>
         <ol className="pipeline-list">
-          {pipelineSteps.map(({ key, title, detail, icon: Icon }, index) => {
+          {pipelineSteps.map(({ key, title, icon: Icon }, index) => {
             const part = run[key]
             const state = part ? phaseState(part) : busy && index === nextPipelineIndex ? 'active' : error && index === nextPipelineIndex ? 'error' : 'upcoming'
             return <li key={key} className={`pipeline-step step-${state}`}>
               <span className="pipeline-step-icon">{state === 'complete' ? <Check /> : state === 'active' ? <LoaderCircle /> : <Icon />}</span>
-              <span className="pipeline-step-copy"><strong>{title}</strong><small>{detail}</small></span>
+              <span className="pipeline-step-copy"><strong>{title}</strong></span>
               <span className="pipeline-step-label">{state === 'complete' ? 'Done' : state === 'active' ? 'In progress' : state === 'error' ? 'Failed' : index === 0 ? 'Next' : 'Queued'}</span>
             </li>
           })}
           <li className={`pipeline-step ${files.length ? 'step-complete' : 'step-upcoming'}`}>
             <span className="pipeline-step-icon">{files.length ? <Eye /> : <FolderCode />}</span>
-            <span className="pipeline-step-copy"><strong>Preview &amp; export</strong><small>Run in an isolated, network-blocked frame</small></span>
+            <span className="pipeline-step-copy"><strong>Preview &amp; export</strong></span>
             <span className="pipeline-step-label">{files.length ? 'Available' : 'Queued'}</span>
           </li>
         </ol>
@@ -171,13 +172,11 @@ export default function BuildStudio({ open, onClose, messages, status, projectTy
         {previewRunning ? <div className="project-preview-frame"><iframe key={previewNonce} title={`${currentTitle} isolated preview`} sandbox="allow-scripts" srcDoc={previewDocument} /></div> : <div className="preview-launch">
           <span className="preview-launch-icon"><Eye /></span><strong>{currentTitle}</strong><p>Generated code runs only after you start the preview. It is isolated from this app and cannot make network requests.</p><button onClick={() => setPreviewFor(previewNonce)}><Play /> Run isolated preview</button>
         </div>}
-        <div className="review-summary"><span className={run.review?.overall === 'passed' ? 'review-icon review-passed' : 'review-icon'}>{run.review?.overall === 'passed' ? <ShieldCheck /> : <FileCheck2 />}</span><div><strong>{run.review ? `${run.review.checks.filter((check) => check.status === 'passed').length} checks passed${run.review.checks.some((check) => check.status !== 'passed') ? ' · review notes' : ''}` : 'Static review pending'}</strong><small>{run.review?.note ?? 'The next pipeline step checks file wiring and obvious client-side risks.'}</small></div></div>
-      </> : <div className="build-empty-state">
-        <div className="empty-project-mark"><FolderCode /></div>
-        <h3>{busy ? 'The build is taking shape' : error ? 'Build needs attention' : 'A real starter, not a mockup'}</h3>
-        <p>{busy ? 'Your plan and files will appear here as each pipeline step completes.' : error ? error.message : `Choose ${projectTypeLabels[projectType].toLowerCase()} mode, describe what you want, and Orbit will turn it into a plan, source files, and review notes.`}</p>
-        <div className="empty-capabilities"><span><Check /> Clear milestones</span><span><Check /> Downloadable source</span><span><Check /> Isolated preview</span></div>
-      </div>}
+        <div className="review-summary"><span className={run.review?.overall === 'passed' && !hasReviewNotes ? 'review-icon review-passed' : 'review-icon'}>{run.review?.overall === 'passed' && !hasReviewNotes ? <ShieldCheck /> : <FileCheck2 />}</span><div><strong>{run.review ? `${run.review.checks.filter((check) => check.status === 'passed').length} checks passed${run.review.checks.some((check) => check.status !== 'passed') ? ' · review notes' : ''}` : 'Static review pending'}</strong><small>{run.review?.note ?? 'The next pipeline step checks file wiring and obvious client-side risks.'}</small></div></div>
+      </> : busy || error ? <div className="build-empty-state compact-empty">
+        <h3>{busy ? 'Build in progress' : 'Build needs attention'}</h3>
+        <p>{busy ? 'Your plan and files appear here as each step completes.' : error?.message}</p>
+      </div> : null}
       {run.review?.checks && <div className="review-check-list">{run.review.checks.map((check) => <div className="review-check" key={check.label}><span className={`check-status status-${check.status}`} /> <span><strong>{check.label}</strong><small>{check.detail}</small></span></div>)}</div>}
       <div className="studio-footer build-studio-footer"><span><span className="safe-dot" /> Review before shipping</span>{files.length > 0 && <button onClick={() => downloadBundle(run.plan!, files)}><ArrowDownToLine /> Download ZIP</button>}</div>
     </div>}

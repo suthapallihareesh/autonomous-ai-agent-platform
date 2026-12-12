@@ -63,8 +63,9 @@ export function reviewProjectFiles(files: ProjectFile[]): ProjectReview {
   const javascript = byPath.get('app.js') ?? ''
   const referencesStyles = /(?:href\s*=\s*["'][^"']*styles\.css|styles\.css)/i.test(html)
   const referencesScript = /(?:src\s*=\s*["'][^"']*app\.js|app\.js)/i.test(html)
-  const remoteDependencies = /https?:\/\//i.test(`${html}\n${css}\n${javascript}`)
+  const remoteDependencies = /(?:\b(?:src|href)\s*=\s*["']\s*https?:\/\/|url\(\s*["']?https?:\/\/|\b(?:fetch|XMLHttpRequest|WebSocket|EventSource)\b|\bimport\s*\([^)]*https?:\/\/)/i.test(`${html}\n${css}\n${javascript}`)
   const unsafeDynamicExecution = /\beval\s*\(|\bnew\s+Function\s*\(|document\.write\s*\(/i.test(javascript)
+  const unsafeMarkup = /\bon[a-z]+\s*=|javascript\s*:/i.test(html)
   const hasPersistentBrowserStorage = /\b(localStorage|sessionStorage|indexedDB)\b/i.test(javascript)
 
   const checks = [
@@ -87,6 +88,11 @@ export function reviewProjectFiles(files: ProjectFile[]): ProjectReview {
       label: 'Dynamic code execution',
       status: unsafeDynamicExecution ? 'warning' as const : 'passed' as const,
       detail: unsafeDynamicExecution ? 'Dynamic code execution patterns were found and should be reviewed before running.' : 'No eval, Function constructor, or document.write calls were found.',
+    },
+    {
+      label: 'Inline event handlers and script URLs',
+      status: unsafeMarkup ? 'warning' as const : 'passed' as const,
+      detail: unsafeMarkup ? 'Inline handlers or javascript: URLs were found. Inspect the HTML before running the preview.' : 'No inline event handlers or javascript: URLs were found.',
     },
     {
       label: 'Browser persistence',
