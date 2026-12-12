@@ -7,8 +7,8 @@ const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
 const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
 export const metadata: Metadata = {
-  title: 'Orbit — Agent workspace',
-  description: 'A focused workspace for research, data analysis, and human-reviewed AI actions.',
+  title: 'Orbit — AI Project Builder',
+  description: 'Plan, generate, preview, and review starter projects for websites, web apps, and browser games.',
   applicationName: 'Orbit',
   generator: 'v0.app',
 }
