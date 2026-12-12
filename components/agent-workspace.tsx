@@ -292,6 +292,16 @@ export default function AgentWorkspace() {
   }, [dark])
 
   useEffect(() => {
+    const mobileViewport = window.matchMedia('(max-width: 850px)')
+    const closeStudioOnMobile = () => {
+      if (mobileViewport.matches) setArtifactOpen(false)
+    }
+    closeStudioOnMobile()
+    mobileViewport.addEventListener('change', closeStudioOnMobile)
+    return () => mobileViewport.removeEventListener('change', closeStudioOnMobile)
+  }, [])
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
