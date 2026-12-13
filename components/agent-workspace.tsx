@@ -82,19 +82,15 @@ function getToolLabel(type: string) {
 function SideBar({
   collapsed,
   mobileVisible,
-  projectType,
   onToggle,
   onNewChat,
   onChannels,
-  onProjectType,
 }: {
   collapsed: boolean
   mobileVisible: boolean
-  projectType: ProjectType
   onToggle: () => void
   onNewChat: () => void
   onChannels: () => void
-  onProjectType: (value: ProjectType) => void
 }) {
   if (collapsed) {
     return (
@@ -119,10 +115,6 @@ function SideBar({
       <span className="workspace-status" aria-label="AI builder ready" />
     </div>
     <button className="new-chat-button" onClick={onNewChat}><Plus /> New build <span className="shortcut">⌘ K</span></button>
-    <div className="sidebar-label">BUILD TARGET</div>
-    <button className={`nav-row ${projectType === 'website' ? 'active' : ''}`} onClick={() => onProjectType('website')}><Globe2 /> Website {projectType === 'website' && <span className="nav-dot" />}</button>
-    <button className={`nav-row ${projectType === 'webApp' ? 'active' : ''}`} onClick={() => onProjectType('webApp')}><PanelsTopLeft /> Web app {projectType === 'webApp' && <span className="nav-dot" />}</button>
-    <button className={`nav-row ${projectType === 'game' ? 'active' : ''}`} onClick={() => onProjectType('game')}><Gamepad2 /> Game {projectType === 'game' && <span className="nav-dot" />}</button>
     <div className="sidebar-label sidebar-tools-label">WORKSPACE</div>
     <button className="nav-row" onClick={onChannels}><FileText /> Channels <ChevronRight className="nav-trailing" /></button>
     <div className="sidebar-spacer" />
@@ -401,7 +393,7 @@ export default function AgentWorkspace() {
   }
 
   return <main className="orbit-shell" onDragOver={(event) => { event.preventDefault(); setDragging(true) }} onDragLeave={(event) => { if (event.target === event.currentTarget) setDragging(false) }} onDrop={(event) => { event.preventDefault(); setDragging(false); handleFile(event.dataTransfer.files[0]) }}>
-    <SideBar collapsed={!sidebarOpen} mobileVisible={mobileSidebar} projectType={projectType} onProjectType={setProjectType} onToggle={() => setSidebarOpen((value) => !value)} onNewChat={() => { setMessages([]); setInput(''); setMobileSidebar(false) }} onChannels={() => setChannelDialog(true)} />
+    <SideBar collapsed={!sidebarOpen} mobileVisible={mobileSidebar} onToggle={() => setSidebarOpen((value) => !value)} onNewChat={() => { setMessages([]); setInput(''); setMobileSidebar(false) }} onChannels={() => setChannelDialog(true)} />
     {mobileSidebar && <button type="button" className="mobile-scrim" aria-label="Close navigation" onClick={() => setMobileSidebar(false)} />}
     <section className="main-column">
       <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setMobileSidebar((value) => !value)}><Menu /></button><div className="breadcrumb"><span>Orbit</span><ChevronRight /><strong>{workspaceMode === 'build' ? 'Builder' : 'Assistant'}</strong></div><span className="topbar-divider" /><span className={`agent-presence ${status === 'streaming' || status === 'submitted' ? 'presence-working' : ''}`}><i />{status === 'streaming' || status === 'submitted' ? 'Working' : 'Ready'}</span></div><div className="topbar-right"><button className="topbar-button channel-top-button" onClick={() => setChannelDialog(true)}><span className="connection-light" /> Channels</button><button className="icon-button theme-toggle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setDark((value) => !value)}>{dark ? <Sun /> : <Moon />}</button><button className="icon-button help-button" aria-label="Help"><CircleHelp /></button></div></header>
@@ -433,9 +425,8 @@ export default function AgentWorkspace() {
             {attachedName && <div className="attached-file"><Paperclip /><span>{attachedName}</span><button aria-label="Remove attachment" onClick={() => { setAttachedName(''); setAttachedText('') }}><X /></button></div>}
             {voiceNotice && <p className="voice-notice" role="status">{voiceNotice}</p>}
             <form className={dragging ? 'composer composer-dragging' : 'composer'} onSubmit={submit}>
-              <div className="composer-mode-row"><div className="workspace-mode-tabs" role="group" aria-label="Choose workspace mode"><button type="button" className={workspaceMode === 'build' ? 'mode-tab active' : 'mode-tab'} aria-pressed={workspaceMode === 'build'} onClick={() => setWorkspaceMode('build')}><Code2 /> Build</button><button type="button" className={workspaceMode === 'assist' ? 'mode-tab active' : 'mode-tab'} aria-pressed={workspaceMode === 'assist'} onClick={() => setWorkspaceMode('assist')}><Sparkles /> Assist</button></div>{workspaceMode === 'build' && <div className="build-target-tabs" role="group" aria-label="Choose project type">{([{ value: 'website', label: 'Website' }, { value: 'webApp', label: 'Web app' }, { value: 'game', label: 'Game' }] as const).map(({ value, label }) => <button key={value} type="button" className={projectType === value ? 'target-tab active' : 'target-tab'} aria-pressed={projectType === value} onClick={() => setProjectType(value)}>{label}</button>)}</div>}</div>
               <textarea ref={textareaRef} value={input} onChange={(event) => { setInput(event.target.value); event.currentTarget.style.height = 'auto'; event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 180)}px` }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} placeholder={dragging ? 'Drop a file to attach' : workspaceMode === 'build' ? 'Describe the website, app, or game you want to build…' : 'Ask Orbit anything…'} aria-label={workspaceMode === 'build' ? 'Describe the project to build' : 'Message Orbit'} rows={1} />
-              <div className="composer-controls"><div className="composer-left"><label className="composer-tool" aria-label="Attach a file" suppressHydrationWarning><Paperclip /><input type="file" accept=".csv,.json,.md,.txt,text/*" onChange={(event) => handleFile(event.target.files?.[0])} /></label><button type="button" className="composer-tool voice-button" onClick={toggleVoice} aria-label="Use voice input"><AudioLines /></button><span className="composer-divider" /><label className="model-select" suppressHydrationWarning><span>{MODEL_OPTIONS[model]}</span><ChevronDown /><select aria-label="Model" value={model} onChange={(event) => setModel(event.target.value as AgentModel)}>{Object.entries(MODEL_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><div className="composer-right">{status === 'streaming' || status === 'submitted' ? <button type="button" className="send-button stop-button" onClick={stop} aria-label="Stop response"><X /></button> : <button type="submit" className="send-button" disabled={!input.trim() && !attachedText} aria-label="Send message"><Send /></button>}</div></div>
+              <div className="composer-controls"><div className="composer-left"><label className="composer-tool" aria-label="Attach a file" suppressHydrationWarning><Paperclip /><input type="file" accept=".csv,.json,.md,.txt,text/*" onChange={(event) => handleFile(event.target.files?.[0])} /></label><button type="button" className="composer-tool voice-button" onClick={toggleVoice} aria-label="Use voice input"><AudioLines /></button><span className="composer-divider" /><label className="model-select" suppressHydrationWarning><span>{MODEL_OPTIONS[model]}</span><ChevronDown /><select aria-label="Model" value={model} onChange={(event) => setModel(event.target.value as AgentModel)}>{Object.entries(MODEL_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><div className="composer-right"><div className="workspace-mode-tabs composer-mode-tabs" role="group" aria-label="Choose workspace mode"><button type="button" className={workspaceMode === 'build' ? 'mode-tab active' : 'mode-tab'} aria-pressed={workspaceMode === 'build'} onClick={() => setWorkspaceMode('build')}><Code2 /> Build</button><button type="button" className={workspaceMode === 'assist' ? 'mode-tab active' : 'mode-tab'} aria-pressed={workspaceMode === 'assist'} onClick={() => setWorkspaceMode('assist')}><Sparkles /> Assist</button></div>{status === 'streaming' || status === 'submitted' ? <button type="button" className="send-button stop-button" onClick={stop} aria-label="Stop response"><X /></button> : <button type="submit" className="send-button" disabled={!input.trim() && !attachedText} aria-label="Send message"><Send /></button>}</div></div>
             </form>
             <div className="composer-footnote"><span>{workspaceMode === 'build' ? 'Generated code is untrusted. Review it before running.' : 'Orbit can make mistakes. Review before sharing.'}</span><span><Command /> + <span>.</span> {workspaceMode === 'build' ? 'Build studio' : 'Artifact studio'}</span></div>
           </div>
