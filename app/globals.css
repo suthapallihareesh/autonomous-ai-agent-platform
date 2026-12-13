@@ -485,8 +485,7 @@ svg { flex: 0 0 auto; }
 .workflow-cards > div > span { color: var(--primary); font-family: var(--font-geist-mono), monospace; font-size: 13px; font-weight: 700; }
 .workflow-cards strong { font-size: 13px; font-weight: 650; }
 .workflow-cards small { color: var(--muted-foreground); font-size: 13px; line-height: 1.5; }
-.composer-mode-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.workspace-mode-tabs, .build-target-tabs { display: flex; align-items: center; gap: 3px; }
+.workspace-mode-tabs { display: flex; align-items: center; gap: 3px; }
 .mode-tab, .target-tab { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 25px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted-foreground); font-size: 13px; cursor: pointer; transition: background 150ms ease, color 150ms ease, border-color 150ms ease; }
 .mode-tab svg { width: 12px; height: 12px; }
 .mode-tab.active, .target-tab.active { border-color: color-mix(in srgb, var(--primary) 20%, var(--border)); background: color-mix(in srgb, var(--primary) 8%, var(--card)); color: var(--primary); font-weight: 650; }
@@ -625,9 +624,6 @@ svg { flex: 0 0 auto; }
   .workflow-cards { grid-template-columns: 1fr; gap: 11px; }
   .workflow-cards > div { display: grid; grid-template-columns: 25px 1fr; column-gap: 6px; }
   .workflow-cards > div > span { grid-row: span 2; }
-  .composer-mode-row { align-items: flex-start; flex-direction: column; }
-  .build-target-tabs { width: 100%; }
-  .target-tab { flex: 1; }
   .mode-tab { min-height: 24px; }
   .build-studio { width: 100vw; }
 }
@@ -676,5 +672,19 @@ button:active:not(:disabled) { transform: scale(0.98); }
   .conversation-inner { padding-top: 24px; }
   .conversation-heading h1 { font-size: 20px; }
   .starter-card { min-height: 58px; }
-  .composer { padding: 10px; }
+  .composer { padding: 8px 10px 7px; }
+}
+.composer { padding: 9px 12px 8px; border-radius: 13px; }
+.composer textarea { min-height: 28px; padding-bottom: 6px; font-size: 14px; }
+.composer-controls { min-height: 31px; }
+.composer-right { gap: 8px; }
+.composer-mode-tabs { padding: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--secondary); }
+.composer-mode-tabs .mode-tab { min-height: 27px; padding: 0 9px; border-radius: 8px; }
+.composer-mode-tabs .mode-tab.active { border-color: transparent; background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 12%, transparent); }
+.composer-mode-tabs .mode-tab.active svg { color: var(--primary); }
+@media (max-width: 600px) {
+  .composer { padding: 8px 9px 7px; }
+  .composer-right { gap: 6px; }
+  .composer-mode-tabs { padding: 1px; }
+  .composer-mode-tabs .mode-tab { gap: 4px; min-height: 27px; padding: 0 7px; }
 }
