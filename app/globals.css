@@ -383,6 +383,34 @@ svg { flex: 0 0 auto; }
 .openrouter-key-actions { display: flex; gap: 8px; margin-top: 7px; }
 .openrouter-key-actions .dialog-done { flex: 1; }
 .dialog-done.dialog-secondary { border: 1px solid var(--border); background: var(--card); color: var(--foreground); }
+.openrouter-dialog { width: min(100%, 650px); max-height: min(90dvh, 760px); }
+.openrouter-picker { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.openrouter-picker-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+.openrouter-picker-heading strong { font-size: 12px; }
+.openrouter-picker-heading span, .openrouter-catalog-summary, .openrouter-pricing-note { color: var(--muted-foreground); font-size: 12px; }
+.openrouter-routing-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.openrouter-route-option { display: flex; flex-direction: column; gap: 5px; min-height: 65px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--foreground); text-align: left; cursor: pointer; }
+.openrouter-route-option.selected, .openrouter-model-option.selected { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--card)); }
+.openrouter-route-option:disabled, .openrouter-model-option:disabled { opacity: 0.55; cursor: not-allowed; }
+.openrouter-route-option strong { font-size: 12px; }
+.openrouter-route-option span { color: var(--muted-foreground); font-size: 12px; line-height: 1.45; }
+.openrouter-search { display: flex; align-items: center; gap: 8px; height: 38px; margin-top: 12px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); }
+.openrouter-search svg { width: 15px; height: 15px; color: var(--muted-foreground); }
+.openrouter-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--foreground); font: inherit; font-size: 13px; }
+.openrouter-catalog-summary { margin: 8px 1px 5px; }
+.openrouter-model-list { max-height: 225px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.openrouter-model-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 46px; padding: 7px 10px; border: 0; border-bottom: 1px solid var(--border); background: var(--card); color: var(--foreground); text-align: left; cursor: pointer; }
+.openrouter-model-option:last-child { border-bottom: 0; }
+.openrouter-model-option:hover:not(:disabled) { background: var(--secondary); }
+.openrouter-model-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.openrouter-model-copy strong, .openrouter-model-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.openrouter-model-copy strong { font-size: 12px; }
+.openrouter-model-copy small { color: var(--muted-foreground); font-size: 12px; }
+.openrouter-model-price { flex-shrink: 0; color: var(--muted-foreground); font-size: 12px; }
+.openrouter-model-price.free { color: var(--primary); font-weight: 600; }
+.openrouter-catalog-message { margin: 0; padding: 12px; color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+.openrouter-load-button, .openrouter-retry-button { border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.openrouter-pricing-note { margin: 8px 0 0; line-height: 1.5; }
 .mobile-scrim, .mobile-sidebar-overlay-trigger { display: none; }
 
 @media (max-width: 1320px) {
@@ -415,6 +443,9 @@ svg { flex: 0 0 auto; }
   .mobile-scrim { position: fixed; z-index: 7; inset: 0; display: block; background: color-mix(in srgb, var(--foreground) 25%, transparent); }
 }
 @media (max-width: 600px) {
+  .openrouter-dialog { padding: 16px; }
+  .openrouter-routing-options { grid-template-columns: 1fr; }
+  .openrouter-picker-heading { align-items: flex-start; flex-direction: column; gap: 3px; }
   .orbit-shell { grid-template-columns: minmax(0, 1fr); min-height: 100dvh; }
   .main-column { grid-column: 1; }
   .sidebar-collapsed { display: none; }

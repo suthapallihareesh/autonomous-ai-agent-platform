@@ -1,6 +1,8 @@
 import { createAgentUIStreamResponse, type UIMessage } from 'ai'
 import { z } from 'zod'
 import { getAgent, normalizeModel } from '@/lib/core-agent'
+import { isOpenRouterModel } from '@/lib/agent-models'
+import { getOpenRouterModels } from '@/lib/openrouter-models'
 import { readBoundedJson, RequestBodyTooLargeError } from '@/lib/read-json'
 
 export const maxDuration = 60
@@ -33,8 +35,18 @@ export async function POST(request: Request) {
 
   const model = normalizeModel(parsed.data.model)
   const openrouterApiKey = request.headers.get('x-openrouter-api-key') ?? undefined
-  if (model === 'openrouter/free' && (!openrouterApiKey || openrouterApiKey.length > 512 || /\s/.test(openrouterApiKey))) {
-    return Response.json({ error: 'Add a valid OpenRouter API key in AI settings to use OpenRouter Free.' }, { status: 400 })
+  if (isOpenRouterModel(model) && (!openrouterApiKey || openrouterApiKey.length > 512 || /\s/.test(openrouterApiKey))) {
+    return Response.json({ error: 'Add a valid OpenRouter API key in AI settings to use this model.' }, { status: 400 })
+  }
+  if (isOpenRouterModel(model) && model !== 'openrouter/free' && model !== 'openrouter/auto') {
+    try {
+      const availableModels = await getOpenRouterModels()
+      if (!availableModels.some((availableModel) => availableModel.id === model)) {
+        return Response.json({ error: 'That OpenRouter model is not in the current catalog. Refresh the model list and choose another.' }, { status: 400 })
+      }
+    } catch {
+      return Response.json({ error: 'The OpenRouter model catalog could not be verified. Try again shortly.' }, { status: 503 })
+    }
   }
 
   const lastMessage = parsed.data.messages.at(-1) as Record<string, unknown> | undefined

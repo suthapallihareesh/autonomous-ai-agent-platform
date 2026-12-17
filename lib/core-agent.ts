@@ -1,10 +1,10 @@
 import { generateText, isStepCount, Output, tool, ToolLoopAgent, type LanguageModel } from 'ai'
 import { createOpenRouter } from '@openrouter/ai-sdk-provider'
 import { z } from 'zod'
-import { MODEL_OPTIONS, type AgentModel } from '@/lib/agent-models'
+import { MODEL_OPTIONS, isOpenRouterModel, isValidModelId, type AgentModel } from '@/lib/agent-models'
 import { projectFileSchema, projectFilesOutputSchema, projectFilesSchema, projectPlanSchema, reviewProjectFiles, type ProjectType } from '@/lib/build-contract'
 
-const allowedModels = Object.keys(MODEL_OPTIONS) as AgentModel[]
+const allowedModels = new Set(Object.keys(MODEL_OPTIONS))
 
 function parseCsv(csv: string) {
   const rows: string[][] = []
@@ -191,8 +191,8 @@ function createAgent(model: AgentModel | LanguageModel, mode: 'build' | 'assist'
 const agents = new Map<string, ReturnType<typeof createAgent>>()
 
 export function normalizeModel(value: unknown): AgentModel {
-  return typeof value === 'string' && allowedModels.includes(value as AgentModel)
-    ? (value as AgentModel)
+  return typeof value === 'string' && (allowedModels.has(value) || isValidModelId(value))
+    ? value
     : 'anthropic/claude-sonnet-5.5'
 }
 
@@ -202,10 +202,10 @@ export function getAgent(
   projectType: ProjectType = 'website',
   openrouterApiKey?: string,
 ) {
-  if (model === 'openrouter/free') {
+  if (isOpenRouterModel(model)) {
     if (!openrouterApiKey) throw new Error('OpenRouter API key is required.')
     const provider = createOpenRouter({ apiKey: openrouterApiKey })
-    return createAgent(provider.chat('openrouter/free'), mode, projectType)
+    return createAgent(provider.chat(model), mode, projectType)
   }
 
   const cacheKey = `${model}:${mode}:${projectType}`

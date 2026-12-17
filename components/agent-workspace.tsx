@@ -34,6 +34,7 @@ import {
   Plus,
   Send,
   ShieldCheck,
+  Search,
   Settings2,
   Sparkles,
   Sun,
@@ -41,7 +42,8 @@ import {
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MODEL_OPTIONS, type AgentModel } from '@/lib/agent-models'
+import { MODEL_OPTIONS, isOpenRouterModel, type AgentModel } from '@/lib/agent-models'
+import type { OpenRouterModel } from '@/lib/openrouter-models'
 import type { ProjectType } from '@/lib/build-contract'
 import BuildStudio from '@/components/build-studio'
 
@@ -236,30 +238,73 @@ function ChannelsDialog({ onClose }: { onClose: () => void }) {
 
 function OpenRouterSettingsDialog({
   hasKey,
+  selectedModel,
+  models,
+  catalogStatus,
   onClose,
   onSave,
   onRemove,
+  onSelectModel,
+  onLoadCatalog,
 }: {
   hasKey: boolean
+  selectedModel: string
+  models: OpenRouterModel[]
+  catalogStatus: 'idle' | 'loading' | 'loaded' | 'error'
   onClose: () => void
   onSave: (key: string) => void
   onRemove: () => void
+  onSelectModel: (model: string, name: string) => void
+  onLoadCatalog: () => void
 }) {
   const [draft, setDraft] = useState('')
+  const [search, setSearch] = useState('')
   const validKey = draft.trim().length >= 20 && draft.trim().length <= 512 && !/\s/.test(draft.trim())
+  const query = search.trim().toLocaleLowerCase()
+  const filteredModels = models.filter((model) =>
+    `${model.name} ${model.id} ${model.description}`.toLocaleLowerCase().includes(query),
+  )
+  const visibleModels = filteredModels.slice(0, 100)
+
+  const selectModel = (model: string, name: string) => {
+    if (!hasKey) return
+    onSelectModel(model, name)
+    onClose()
+  }
 
   return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
-    <section className="channels-dialog" role="dialog" aria-modal="true" aria-labelledby="openrouter-title">
-      <div className="dialog-top"><div><span className="dialog-kicker">MODEL PROVIDER</span><h2 id="openrouter-title">OpenRouter Free</h2></div><button className="icon-button" onClick={onClose} aria-label="Close OpenRouter settings"><X /></button></div>
-      <p className="dialog-intro">Add an OpenRouter key to use its free-model router. Your key stays in this tab&apos;s memory and is sent only with OpenRouter requests.</p>
-      <form className="openrouter-key-form" onSubmit={(event) => { event.preventDefault(); if (validKey) { onSave(draft.trim()); onClose() } }}>
+    <section className="channels-dialog openrouter-dialog" role="dialog" aria-modal="true" aria-labelledby="openrouter-title">
+      <div className="dialog-top"><div><span className="dialog-kicker">MODEL PROVIDER</span><h2 id="openrouter-title">OpenRouter models</h2></div><button className="icon-button" onClick={onClose} aria-label="Close OpenRouter settings"><X /></button></div>
+      <p className="dialog-intro">Choose the free model router, let OpenRouter auto-select from its catalog, or search for a specific model. Your key stays in this tab&apos;s memory and is sent only with OpenRouter requests.</p>
+      <form className="openrouter-key-form" onSubmit={(event) => { event.preventDefault(); if (validKey) { onSave(draft.trim()); setDraft('') } }}>
         <label className="openrouter-key-label" htmlFor="openrouter-api-key">OpenRouter API key</label>
         <input id="openrouter-api-key" className="openrouter-key-input" type="password" value={draft} onChange={(event) => setDraft(event.target.value)} autoComplete="off" spellCheck={false} placeholder="sk-or-v1-…" aria-describedby="openrouter-key-help" />
         <small id="openrouter-key-help">Create or copy a key from openrouter.ai/keys. The key is not saved to the server or browser storage.</small>
         {hasKey && <div className="openrouter-key-status" role="status"><span className="connection-light" /> A key is active in this tab</div>}
         <div className="openrouter-key-actions"><button type="button" className="dialog-done dialog-secondary" onClick={onClose}>Cancel</button>{hasKey && <button type="button" className="dialog-done dialog-secondary" onClick={onRemove}>Remove key</button>}<button type="submit" className="dialog-done" disabled={!validKey}>{hasKey ? 'Replace key' : 'Save key'}</button></div>
       </form>
-      <div className="dialog-note"><ShieldCheck /> Use only a key you control. OpenRouter account limits and model availability apply.</div>
+      <div className="openrouter-picker">
+        <div className="openrouter-picker-heading"><strong>Routing mode</strong><span>{hasKey ? 'Applies to your next message' : 'Add a key to choose a model'}</span></div>
+        <div className="openrouter-routing-options">
+          <button type="button" className={selectedModel === 'openrouter/free' ? 'openrouter-route-option selected' : 'openrouter-route-option'} disabled={!hasKey} aria-pressed={selectedModel === 'openrouter/free'} onClick={() => selectModel('openrouter/free', MODEL_OPTIONS['openrouter/free'])}><strong>Free model router</strong><span>Automatically chooses an available free model</span></button>
+          <button type="button" className={selectedModel === 'openrouter/auto' ? 'openrouter-route-option selected' : 'openrouter-route-option'} disabled={!hasKey} aria-pressed={selectedModel === 'openrouter/auto'} onClick={() => selectModel('openrouter/auto', MODEL_OPTIONS['openrouter/auto'])}><strong>OpenRouter Auto</strong><span>Routes across eligible models; costs depend on your account</span></button>
+        </div>
+        <label className="openrouter-search" htmlFor="openrouter-model-search"><Search /><input id="openrouter-model-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search all OpenRouter models" aria-label="Search all OpenRouter models" /></label>
+        <div className="openrouter-catalog-summary" role="status">{catalogStatus === 'loading' ? 'Loading model catalog…' : catalogStatus === 'error' ? 'Catalog unavailable' : catalogStatus === 'idle' ? 'Load the live OpenRouter catalog to browse models' : `${filteredModels.length.toLocaleString()} models${query ? ' found' : ' available'}`}</div>
+        <div className="openrouter-model-list" role="listbox" aria-label="OpenRouter models" aria-busy={catalogStatus === 'loading'}>
+          {catalogStatus === 'idle' && <div className="openrouter-catalog-message"><button type="button" className="openrouter-load-button" onClick={onLoadCatalog}>Load model catalog</button></div>}
+          {catalogStatus === 'loading' && <p className="openrouter-catalog-message">Loading OpenRouter&apos;s live catalog…</p>}
+          {catalogStatus === 'error' && <p className="openrouter-catalog-message" role="alert">Could not load models. <button type="button" className="openrouter-retry-button" onClick={onLoadCatalog}>Retry</button></p>}
+          {catalogStatus === 'loaded' && filteredModels.length === 0 && <p className="openrouter-catalog-message">No models match that search.</p>}
+          {catalogStatus === 'loaded' && visibleModels.map((model) => <button type="button" role="option" aria-selected={selectedModel === model.id} className={selectedModel === model.id ? 'openrouter-model-option selected' : 'openrouter-model-option'} key={model.id} disabled={!hasKey} onClick={() => selectModel(model.id, model.name)}>
+            <span className="openrouter-model-copy"><strong>{model.name}</strong><small>{model.id}</small></span>
+            <span className={model.free ? 'openrouter-model-price free' : 'openrouter-model-price'}>{model.free ? 'Free' : Number.isFinite(Number(model.promptPrice)) && Number.isFinite(Number(model.completionPrice)) ? `$${(Number(model.promptPrice) * 1_000_000).toLocaleString(undefined, { maximumSignificantDigits: 3 })}/$${(Number(model.completionPrice) * 1_000_000).toLocaleString(undefined, { maximumSignificantDigits: 3 })} per M` : 'See pricing'}</span>
+          </button>)}
+          {filteredModels.length > 100 && <p className="openrouter-catalog-message">Showing the first 100 results. Refine your search to find another model.</p>}
+        </div>
+        <p className="openrouter-pricing-note">Prices show input/output cost per million tokens. Model prices and availability are set by OpenRouter and may change; check model details before sending requests.</p>
+      </div>
+      <div className="dialog-note"><ShieldCheck /> Use only a key you control. Model choice is sent with your request; the key is never stored on the server.</div>
     </section>
   </div>
 }
@@ -275,6 +320,9 @@ export default function AgentWorkspace() {
   const [channelDialog, setChannelDialog] = useState(false)
   const [openrouterDialog, setOpenrouterDialog] = useState(false)
   const [openrouterApiKey, setOpenrouterApiKey] = useState('')
+  const [selectedModelName, setSelectedModelName] = useState('')
+  const [openrouterModels, setOpenrouterModels] = useState<OpenRouterModel[]>([])
+  const [openrouterCatalogStatus, setOpenrouterCatalogStatus] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle')
   const [mobileSidebar, setMobileSidebar] = useState(false)
   const [dark, setDark] = useState(false)
   const [attachedName, setAttachedName] = useState('')
@@ -283,10 +331,24 @@ export default function AgentWorkspace() {
   const [voiceNotice, setVoiceNotice] = useState('')
   const messageEnd = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const loadOpenrouterCatalog = useCallback(async () => {
+    if (openrouterCatalogStatus === 'loading' || openrouterCatalogStatus === 'loaded') return
+    setOpenrouterCatalogStatus('loading')
+    try {
+      const response = await fetch('/api/openrouter/models')
+      if (!response.ok) throw new Error('Catalog request failed.')
+      const result = await response.json() as { models?: unknown }
+      if (!Array.isArray(result.models)) throw new Error('Catalog response was invalid.')
+      setOpenrouterModels(result.models as OpenRouterModel[])
+      setOpenrouterCatalogStatus('loaded')
+    } catch {
+      setOpenrouterCatalogStatus('error')
+    }
+  }, [openrouterCatalogStatus])
   const transport = useMemo(() => new DefaultChatTransport({
     api: '/api/chat',
     body: { model, mode: workspaceMode, projectType },
-    headers: model === 'openrouter/free' && openrouterApiKey ? { 'x-openrouter-api-key': openrouterApiKey } : undefined,
+    headers: isOpenRouterModel(model) && openrouterApiKey ? { 'x-openrouter-api-key': openrouterApiKey } : undefined,
   }), [model, workspaceMode, projectType, openrouterApiKey])
   const {
     messages,
@@ -473,7 +535,7 @@ export default function AgentWorkspace() {
             <form className={dragging ? 'composer composer-dragging' : 'composer'} onSubmit={submit}>
               <div className="composer-mode-row"><div className="workspace-mode-tabs" role="group" aria-label="Choose workspace mode"><button type="button" className={workspaceMode === 'build' ? 'mode-tab active' : 'mode-tab'} aria-pressed={workspaceMode === 'build'} onClick={() => setWorkspaceMode('build')}><Code2 /> Build</button><button type="button" className={workspaceMode === 'assist' ? 'mode-tab active' : 'mode-tab'} aria-pressed={workspaceMode === 'assist'} onClick={() => setWorkspaceMode('assist')}><Sparkles /> Assist</button></div>{workspaceMode === 'build' && <div className="build-target-tabs" role="group" aria-label="Choose project type">{([{ value: 'website', label: 'Website' }, { value: 'webApp', label: 'Web app' }, { value: 'game', label: 'Game' }] as const).map(({ value, label }) => <button key={value} type="button" className={projectType === value ? 'target-tab active' : 'target-tab'} aria-pressed={projectType === value} onClick={() => setProjectType(value)}>{label}</button>)}</div>}</div>
               <textarea ref={textareaRef} value={input} onChange={(event) => { setInput(event.target.value); event.currentTarget.style.height = 'auto'; event.currentTarget.style.height = `${Math.min(event.currentTarget.scrollHeight, 180)}px` }} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} placeholder={dragging ? 'Drop a file to attach' : workspaceMode === 'build' ? 'Describe the website, app, or game you want to build…' : 'Ask Orbit anything…'} aria-label={workspaceMode === 'build' ? 'Describe the project to build' : 'Message Orbit'} rows={1} />
-              <div className="composer-controls"><div className="composer-left"><label className="composer-tool" aria-label="Attach a file" suppressHydrationWarning><Paperclip /><input type="file" accept=".csv,.json,.md,.txt,text/*" onChange={(event) => handleFile(event.target.files?.[0])} /></label><button type="button" className="composer-tool voice-button" onClick={toggleVoice} aria-label="Use voice input"><AudioLines /></button><span className="composer-divider" /><label className="model-select" suppressHydrationWarning><span>{MODEL_OPTIONS[model]}</span><ChevronDown /><select aria-label="Model" value={model} onChange={(event) => { const nextModel = event.target.value as AgentModel; setModel(nextModel); if (nextModel === 'openrouter/free' && !openrouterApiKey) setOpenrouterDialog(true) }}>{Object.entries(MODEL_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><div className="composer-right">{status === 'streaming' || status === 'submitted' ? <button type="button" className="send-button stop-button" onClick={stop} aria-label="Stop response"><X /></button> : <button type="submit" className="send-button" disabled={!input.trim() && !attachedText} aria-label="Send message"><Send /></button>}</div></div>
+              <div className="composer-controls"><div className="composer-left"><label className="composer-tool" aria-label="Attach a file" suppressHydrationWarning><Paperclip /><input type="file" accept=".csv,.json,.md,.txt,text/*" onChange={(event) => handleFile(event.target.files?.[0])} /></label><button type="button" className="composer-tool voice-button" onClick={toggleVoice} aria-label="Use voice input"><AudioLines /></button><span className="composer-divider" /><label className="model-select" suppressHydrationWarning><span>{MODEL_OPTIONS[model as keyof typeof MODEL_OPTIONS] ?? (selectedModelName || model)}</span><ChevronDown /><select aria-label="Model" value={model} onChange={(event) => { const nextModel = event.target.value as AgentModel; setModel(nextModel); setSelectedModelName(''); if (isOpenRouterModel(nextModel)) { setOpenrouterDialog(true); void loadOpenrouterCatalog() } }}>{!MODEL_OPTIONS[model as keyof typeof MODEL_OPTIONS] && <option value={model}>{selectedModelName || model}</option>}{Object.entries(MODEL_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label></div><div className="composer-right">{status === 'streaming' || status === 'submitted' ? <button type="button" className="send-button stop-button" onClick={stop} aria-label="Stop response"><X /></button> : <button type="submit" className="send-button" disabled={!input.trim() && !attachedText} aria-label="Send message"><Send /></button>}</div></div>
             </form>
             <div className="composer-footnote"><span>{workspaceMode === 'build' ? 'Generated code is untrusted. Review it before running.' : 'Orbit can make mistakes. Review before sharing.'}</span><span><Command /> + <span>.</span> {workspaceMode === 'build' ? 'Build studio' : 'Artifact studio'}</span></div>
           </div>
@@ -483,6 +545,6 @@ export default function AgentWorkspace() {
     {workspaceMode === 'build' ? <BuildStudio open={artifactOpen} onClose={() => setArtifactOpen(false)} messages={messages} status={status} projectType={projectType} error={error} /> : <ArtifactStudio open={artifactOpen} onClose={() => setArtifactOpen(false)} messages={messages} tab={artifactTab} onTab={setArtifactTab} />}
     {!artifactOpen && <button className="reopen-studio" onClick={() => setArtifactOpen(true)}>{workspaceMode === 'build' ? <FolderCode /> : <FileText />}{workspaceMode === 'build' ? 'Build studio' : 'Artifact studio'} <ChevronRight /></button>}
     {channelDialog && <ChannelsDialog onClose={() => setChannelDialog(false)} />}
-    {openrouterDialog && <OpenRouterSettingsDialog hasKey={Boolean(openrouterApiKey)} onClose={() => setOpenrouterDialog(false)} onSave={setOpenrouterApiKey} onRemove={() => { setOpenrouterApiKey(''); setModel('anthropic/claude-sonnet-5.5'); setOpenrouterDialog(false) }} />}
+    {openrouterDialog && <OpenRouterSettingsDialog hasKey={Boolean(openrouterApiKey)} selectedModel={model} models={openrouterModels} catalogStatus={openrouterCatalogStatus} onLoadCatalog={() => void loadOpenrouterCatalog()} onClose={() => setOpenrouterDialog(false)} onSave={setOpenrouterApiKey} onSelectModel={(nextModel, name) => { setModel(nextModel); setSelectedModelName(name) }} onRemove={() => { setOpenrouterApiKey(''); setModel('anthropic/claude-sonnet-5.5'); setSelectedModelName(''); setOpenrouterDialog(false) }} />}
   </main>
 }
