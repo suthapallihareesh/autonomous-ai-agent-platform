@@ -262,7 +262,7 @@ function OpenRouterSettingsDialog({
   const validKey = draft.trim().length >= 20 && draft.trim().length <= 512 && !/\s/.test(draft.trim())
   const query = search.trim().toLocaleLowerCase()
   const filteredModels = models.filter((model) =>
-    `${model.name} ${model.id} ${model.description}`.toLocaleLowerCase().includes(query),
+    model.free && `${model.name} ${model.id} ${model.description}`.toLocaleLowerCase().includes(query),
   )
   const visibleModels = filteredModels.slice(0, 100)
 
@@ -289,9 +289,9 @@ function OpenRouterSettingsDialog({
           <button type="button" className={selectedModel === 'openrouter/free' ? 'openrouter-route-option selected' : 'openrouter-route-option'} disabled={!hasKey} aria-pressed={selectedModel === 'openrouter/free'} onClick={() => selectModel('openrouter/free', MODEL_OPTIONS['openrouter/free'])}><strong>Free model router</strong><span>Automatically chooses an available free model</span></button>
           <button type="button" className={selectedModel === 'openrouter/auto' ? 'openrouter-route-option selected' : 'openrouter-route-option'} disabled={!hasKey} aria-pressed={selectedModel === 'openrouter/auto'} onClick={() => selectModel('openrouter/auto', MODEL_OPTIONS['openrouter/auto'])}><strong>OpenRouter Auto</strong><span>Routes across eligible models; costs depend on your account</span></button>
         </div>
-        <label className="openrouter-search" htmlFor="openrouter-model-search"><Search /><input id="openrouter-model-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search all OpenRouter models" aria-label="Search all OpenRouter models" /></label>
+        <label className="openrouter-search" htmlFor="openrouter-model-search"><Search /><input id="openrouter-model-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search free models" aria-label="Search free models" /></label>
         <div className="openrouter-catalog-summary" role="status">{catalogStatus === 'loading' ? 'Loading model catalog…' : catalogStatus === 'error' ? 'Catalog unavailable' : catalogStatus === 'idle' ? 'Load the live OpenRouter catalog to browse models' : `${filteredModels.length.toLocaleString()} models${query ? ' found' : ' available'}`}</div>
-        <div className="openrouter-model-list" role="listbox" aria-label="OpenRouter models" aria-busy={catalogStatus === 'loading'}>
+        <div className="openrouter-model-list" role="listbox" aria-label="Free OpenRouter models" aria-busy={catalogStatus === 'loading'}>
           {catalogStatus === 'idle' && <div className="openrouter-catalog-message"><button type="button" className="openrouter-load-button" onClick={onLoadCatalog}>Load model catalog</button></div>}
           {catalogStatus === 'loading' && <p className="openrouter-catalog-message">Loading OpenRouter&apos;s live catalog…</p>}
           {catalogStatus === 'error' && <p className="openrouter-catalog-message" role="alert">Could not load models. <button type="button" className="openrouter-retry-button" onClick={onLoadCatalog}>Retry</button></p>}
