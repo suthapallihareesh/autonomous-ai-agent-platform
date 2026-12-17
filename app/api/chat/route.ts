@@ -31,13 +31,19 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Request is too large.' }, { status: 413 })
   }
 
+  const model = normalizeModel(parsed.data.model)
+  const openrouterApiKey = request.headers.get('x-openrouter-api-key') ?? undefined
+  if (model === 'openrouter/free' && (!openrouterApiKey || openrouterApiKey.length > 512 || /\s/.test(openrouterApiKey))) {
+    return Response.json({ error: 'Add a valid OpenRouter API key in AI settings to use OpenRouter Free.' }, { status: 400 })
+  }
+
   const lastMessage = parsed.data.messages.at(-1) as Record<string, unknown> | undefined
   if (lastMessage && JSON.stringify(lastMessage).length > 100_000) {
     return Response.json({ error: 'Message is too long.' }, { status: 413 })
   }
 
   return createAgentUIStreamResponse({
-    agent: getAgent(normalizeModel(parsed.data.model), parsed.data.mode, parsed.data.projectType) as never,
+    agent: getAgent(model, parsed.data.mode, parsed.data.projectType, openrouterApiKey) as never,
     uiMessages: parsed.data.messages as UIMessage[],
     abortSignal: request.signal,
     onError: (error) => {

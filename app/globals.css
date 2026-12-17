@@ -372,6 +372,17 @@ svg { flex: 0 0 auto; }
 .dialog-note svg { width: 13px; height: 13px; color: var(--primary); }
 .dialog-note code { color: var(--foreground); font-family: var(--font-geist-mono), monospace; }
 .dialog-done { width: 100%; height: 32px; border: 0; border-radius: 7px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; cursor: pointer; }
+.dialog-done:disabled { opacity: 0.5; cursor: not-allowed; }
+.ai-settings-button svg { width: 13px; height: 13px; }
+.openrouter-key-form { display: flex; flex-direction: column; gap: 8px; }
+.openrouter-key-label { font-size: 12px; font-weight: 600; }
+.openrouter-key-input { width: 100%; height: 38px; padding: 0 11px; border: 1px solid var(--border); border-radius: 7px; outline: none; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; }
+.openrouter-key-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent); }
+.openrouter-key-form > small { color: var(--muted-foreground); font-size: 12px; line-height: 1.5; }
+.openrouter-key-status { display: flex; align-items: center; gap: 7px; margin-top: 3px; color: var(--primary); font-size: 12px; }
+.openrouter-key-actions { display: flex; gap: 8px; margin-top: 7px; }
+.openrouter-key-actions .dialog-done { flex: 1; }
+.dialog-done.dialog-secondary { border: 1px solid var(--border); background: var(--card); color: var(--foreground); }
 .mobile-scrim, .mobile-sidebar-overlay-trigger { display: none; }
 
 @media (max-width: 1320px) {
